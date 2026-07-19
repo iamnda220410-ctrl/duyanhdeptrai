@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Dữ Liệu Sinh Học Học Tập</title>
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+    <style>
+        :root { --primary: #00796b; --light: #e0f2f1; --dark: #004d40; --text: #333; --bg: #f4f6f8; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: var(--bg); color: var(--text); overflow: hidden; }
+        
+        /* AUTH SCREENS */
+        .auth-screen { display: flex; height: 100vh; justify-content: center; align-items: center; background: #263238; flex-direction: column; }
+        .auth-box { background: white; padding: 40px; border-radius: 12px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); width: 400px; }
+        .input-group { margin-bottom: 15px; text-align: left; }
+        .input-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .input-group input { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+        .auth-btn { width: 100%; padding: 14px; border: none; border-radius: 5px; cursor: pointer; color: white; font-weight: bold; background: var(--primary); margin-top: 10px; font-size: 16px;}
+        .auth-btn:hover { background: var(--dark); }
+        .link-text { color: var(--primary); cursor: pointer; text-decoration: underline; font-size: 14px; margin-top: 15px; display: inline-block; }
+
+        /* MAIN APP */
+        #app-screen { display: none; height: 100vh; display: flex; }
+        .sidebar { width: 280px; background: white; border-right: 1px solid #ddd; display: flex; flex-direction: column; }
+        .logo { padding: 25px; font-size: 1.5em; font-weight: bold; color: white; background: var(--primary); text-align: center; }
+        .menu-item { padding: 16px 20px; cursor: pointer; border-bottom: 1px solid #f0f0f0; font-weight: 500; transition: 0.3s;}
+        .menu-item:hover, .menu-item.active { background: var(--light); color: var(--dark); font-weight: bold; border-left: 5px solid var(--primary); }
+        .admin-menu { background: #ffe0b2; color: #e65100; font-weight: bold; display: none; }
+        
+        .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .header { background: white; padding: 15px 30px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; }
+        .logout-btn { background: #d32f2f; color: white; padding: 8px 15px; border: none; border-radius: 5px; cursor: pointer; margin-left: 15px; font-weight: bold;}
+        
+        .tabs { display: flex; background: white; border-bottom: 1px solid #ddd; padding: 0 30px; }
+        .tab { padding: 15px 30px; cursor: pointer; font-weight: bold; color: #666; border-bottom: 3px solid transparent; }
+        .tab.active { color: var(--primary); border-bottom: 3px solid var(--primary); }
+
+        .content-area { padding: 30px; overflow-y: auto; flex: 1; }
+        .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 20px; border-left: 4px solid var(--primary);}
+        .article-content { padding: 15px 0; line-height: 1.6; }
+
+        .attachment-box { background: #f5f5f5; border: 1px dashed #aaa; padding: 15px; border-radius: 5px; margin-top: 15px; }
+        .file-item { display: inline-flex; align-items: center; background: white; border: 1px solid #ddd; padding: 6px 15px; border-radius: 20px; font-size: 14px; margin-right: 10px; margin-top: 10px; font-weight: 500;}
+        .download-btn { background: #1976d2; color: white; border: none; border-radius: 15px; padding: 5px 12px; margin-left: 10px; cursor: pointer; font-size: 12px; font-weight: bold;}
+        
+        .admin-controls { margin-top: 15px; display: none; padding-top: 15px; border-top: 1px solid #eee;}
+        .btn { padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; color: white; font-weight: bold; margin-right: 5px; }
+        .btn-add { background: var(--primary); margin-bottom: 20px; display: none; font-size: 15px; }
+        .btn-edit { background: #f39c12; }
+        .btn-delete { background: #e74c3c; }
+        
+        body.is-admin .admin-controls { display: block; }
+        body.is-admin .btn-add { display: inline-block; }
+        body.is-admin .admin-menu { display: block; }
+
+        /* EDITOR MODAL */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; width: 900px; padding: 25px; border-radius: 12px; max-height: 95vh; overflow-y: auto; }
+        #editor-container { height: 350px; background: white; margin-bottom: 15px; }
+        .file-tools { background: #e3f2fd; padding: 15px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #90caf9; }
+    </style>
+</head>
+<body>
+
+    <!-- ĐĂNG NHẬP -->
+    <div id="login-screen" class="auth-screen">
+        <h1 style="color:white; margin-bottom: 10px;">🧬 BIO DATA CENTER</h1>
+        <div class="auth-box">
+            <h2>Đăng Nhập</h2>
+            <div class="input-group">
+                <label>Email tài khoản</label>
+                <input type="email" id="login-email" placeholder="Nhập email...">
+            </div>
+            <div class="input-group">
+                <label>Mật khẩu</label>
+                <input type="password" id="login-pass" placeholder="Nhập mật khẩu...">
+            </div>
+            <button class="auth-btn" onclick="handleLogin()">Đăng Nhập Vào Hệ Thống</button>
+            <span class="link-text" onclick="switchScreen('register-screen')">Tạo tài khoản Thành viên mới</span>
+        </div>
+    </div>
+
+    <!-- ĐĂNG KÝ -->
+    <div id="register-screen" class="auth-screen" style="display: none;">
+        <div class="auth-box">
+            <h2>Đăng Ký Tài Khoản</h2>
+            <div class="input-group">
+                <label>Email đăng ký</label>
+                <input type="email" id="reg-email" placeholder="Email nhận mã OTP...">
+            </div>
+            <div class="input-group">
+                <label>Tạo Mật khẩu</label>
+                <input type="password" id="reg-pass" placeholder="Nhập mật khẩu...">
+            </div>
+            <button class="auth-btn" onclick="handleRegister()">Gửi Mã Xác Nhận Về Email</button>
+            <span class="link-text" onclick="switchScreen('login-screen')">Quay lại Đăng nhập</span>
+        </div>
+    </div>
+
+    <!-- OTP -->
+    <div id="otp-screen" class="auth-screen" style="display: none;">
+        <div class="auth-box">
+            <h2>Xác Thực OTP</h2>
+            <p style="font-size: 14px; color: #555;">Mã xác nhận 6 số đã được gửi tới email của bạn.</p>
+            <div class="input-group">
+                <input type="text" id="otp-code" placeholder="------" style="text-align: center; letter-spacing: 10px; font-size: 24px; font-weight: bold;">
+            </div>
+            <button class="auth-btn" style="background:#f39c12;" onclick="verifyOTP()">Xác Thực Đăng Ký</button>
+        </div>
+    </div>
+
+    <!-- APP CHÍNH -->
+    <div id="app-screen">
+        <div class="sidebar">
+            <div class="logo">🧬 Bio Center</div>
+            <div class="menu-item active" onclick="loadCategory('te_bao')">Sinh học Tế bào</div>
+            <div class="menu-item" onclick="loadCategory('vi_sinh')">Vi sinh vật</div>
+            <div class="menu-item" onclick="loadCategory('sl_thuc_vat')">Sinh lí Thực vật</div>
+            <div class="menu-item" onclick="loadCategory('sl_dong_vat')">Sinh lí Động vật</div>
+            <div class="menu-item" onclick="loadCategory('di_truyen')">Di truyền & Tiến hóa</div>
+            <div class="menu-item" onclick="loadCategory('sinh_thai')">Sinh thái học</div>
+            <div class="menu-item admin-menu" onclick="manageUsers()">⚙️ Quản lý Phân Quyền</div>
+        </div>
+        <div class="main">
+            <div class="header">
+                <div id="category-title" style="font-size: 1.4em; font-weight: bold; color: var(--dark);">Sinh học Tế bào</div>
+                <div>
+                    <span id="user-display" style="font-weight: bold; font-size: 15px;"></span>
+                    <button class="logout-btn" onclick="logout()">Đăng Xuất</button>
+                </div>
+            </div>
+            
+            <div class="tabs" id="main-tabs">
+                <div class="tab active" onclick="switchTab('ly_thuyet')" id="tab-ly_thuyet">📖 Lý Thuyết</div>
+                <div class="tab" onclick="switchTab('bai_tap')" id="tab-bai_tap">📝 Bài Tập</div>
+            </div>
+
+            <div class="content-area">
+                <button class="btn btn-add" onclick="openEditor('add')">➕ Soạn tài liệu / Up File mới</button>
+                <div id="articles-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL SOẠN THẢO ADMIN -->
+    <div class="modal" id="editor-modal">
+        <div class="modal-content">
+            <h2 id="modal-title" style="color: var(--primary); margin-top: 0;">Soạn thảo Tài liệu</h2>
+            
+            <input type="text" id="article-title" placeholder="Nhập tiêu đề tài liệu..." style="width: 100%; padding: 12px; margin-bottom: 15px; font-weight: bold; font-size: 16px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box;">
+            
+            <div class="file-tools">
+                <strong>🛠️ Mở File Văn Bản Để Chỉnh Sửa Trực Tiếp:</strong> <br>
+                <span style="font-size: 13px; color: #555;">(Hệ thống sẽ quét nội dung từ file .txt hoặc .html vào khung soạn thảo bên dưới)</span><br>
+                <input type="file" id="import-file" accept=".txt, .html" onchange="importFileToEditor(event)" style="margin-top: 8px;">
+            </div>
+
+            <div id="editor-container"></div>
+            
+            <div style="background: #fafafa; border: 2px dashed #999; padding: 15px; text-align: center; border-radius: 5px; margin-bottom: 15px;">
+                <strong>📎 Tải Lên File Đính Kèm (PDF, Word, Ảnh...)</strong><br>
+                <input type="file" id="file-upload" multiple onchange="handleFileSelect(event)" style="margin-top: 10px;">
+                <div id="staged-files" style="text-align: left; margin-top: 10px;"></div>
+            </div>
+
+            <div style="text-align: right;">
+                <button class="btn" style="background:#95a5a6;" onclick="closeEditor()">Hủy bỏ</button>
+                <button class="btn" style="background:#00796b; padding: 10px 20px; font-size: 16px;" onclick="saveArticle()">💾 Lưu Lên Hệ Thống</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
+    <script>
+        // TÀI KHOẢN QUẢN TRỊ VIÊN TỐI CAO CỦA BẠN
+        let users = JSON.parse(localStorage.getItem('bio_users')) || {
+            "iamnda2204@gmail.com": { password: "danh2204", role: "admin", verified: true }
+        };
+
+        // CƠ SỞ DỮ LIỆU
+        let db = JSON.parse(localStorage.getItem('bio_data')) || {
+            "te_bao": { "ly_thuyet": [], "bai_tap": [] },
+            "vi_sinh": { "ly_thuyet": [], "bai_tap": [] },
+            "sl_thuc_vat": { "ly_thuyet": [], "bai_tap": [] },
+            "sl_dong_vat": { "ly_thuyet": [], "bai_tap": [] },
+            "di_truyen": { "ly_thuyet": [], "bai_tap": [] },
+            "sinh_thai": { "ly_thuyet": [], "bai_tap": [] }
+        };
+
+        let currentCat = 'te_bao'; let currentTab = 'ly_thuyet'; let currentUserEmail = '';
+        let editingId = null; let tempFiles = []; let currentOTP = ''; let tempReg = {};
+
+        var quill = new Quill('#editor-container', {
+            theme: 'snow', placeholder: 'Soạn thảo nội dung ở đây...',
+            modules: { toolbar: [['bold', 'italic', 'underline', 'strike'], [{ 'list': 'ordered'}, { 'list': 'bullet' }], [{ 'script': 'sub'}, { 'script': 'super' }], [{ 'color': [] }, { 'background': [] }], [{ 'header': [1, 2, 3, false] }], ['clean']] }
+        });
+
+        // XỬ LÝ ĐĂNG KÝ & OTP
+        function switchScreen(screen) {
+            document.querySelectorAll('.auth-screen, #app-screen').forEach(el => el.style.display = 'none');
+            document.getElementById(screen).style.display = 'flex';
+        }
+
+        function handleRegister() {
+            let email = document.getElementById('reg-email').value;
+            let pass = document.getElementById('reg-pass').value;
+            if(!email || !pass) return alert("Nhập đủ Email và Mật khẩu!");
+            if(users[email]) return alert("Email đã tồn tại!");
+
+            tempReg = { email, pass };
+            currentOTP = Math.floor(100000 + Math.random() * 900000).toString();
+            switchScreen('otp-screen');
+            setTimeout(() => { alert(`[MÔ PHỎNG EMAIL]\nMã OTP của bạn là: ${currentOTP}`); }, 800);
+        }
+
+        function verifyOTP() {
+            if(document.getElementById('otp-code').value === currentOTP) {
+                users[tempReg.email] = { password: tempReg.pass, role: "member", verified: true };
+                saveData();
+                alert("Đăng ký Thành viên thành công!");
+                switchScreen('login-screen');
+                document.getElementById('login-email').value = tempReg.email;
+            } else { alert("Sai mã OTP!"); }
+        }
+
+        // XỬ LÝ ĐĂNG NHẬP
+        function handleLogin() {
+            let email = document.getElementById('login-email').value;
+            let pass = document.getElementById('login-pass').value;
+            let user = users[email];
+            
+            if(!user) return alert("Tài khoản không tồn tại!");
+            if(user.password !== pass) return alert("Sai mật khẩu!");
+            if(!user.verified) return alert("Chưa xác thực Email!");
+
+            currentUserEmail = email;
+            switchScreen('app-screen');
+            
+            let display = document.getElementById('user-display');
+            if(user.role === 'admin') {
+                document.body.className = 'is-admin';
+                display.innerHTML = `👑 ADMIN: ${email}`;
+                display.style.color = '#d32f2f';
+            } else {
+                document.body.className = '';
+                display.innerHTML = `👤 THÀNH VIÊN: ${email}`;
+                display.style.color = '#1976d2';
+            }
+            document.getElementById('main-tabs').style.display = 'flex';
+            loadCategory('te_bao');
+        }
+
+        function logout() {
+            currentUserEmail = '';
+            document.body.className = '';
+            switchScreen('login-screen');
+        }
+
+        // TẢI CHUYÊN MỤC & DỮ LIỆU
+        function loadCategory(catId) {
+            currentCat = catId;
+            document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            let titles = { "te_bao": "Sinh học Tế bào", "vi_sinh": "Vi sinh vật", "sl_thuc_vat": "Sinh lí Thực vật", "sl_dong_vat": "Sinh lí Động vật", "di_truyen": "Di truyền & Tiến hóa", "sinh_thai": "Sinh thái học" };
+            document.getElementById('category-title').innerText = titles[catId];
+            document.getElementById('main-tabs').style.display = 'flex';
+            renderContent();
+        }
+
+        function switchTab(tabId) {
+            currentTab = tabId;
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + tabId).classList.add('active');
+            renderContent();
+        }
+
+        function renderContent() {
+            const container = document.getElementById('articles-container');
+            container.innerHTML = '';
+            let data = db[currentCat][currentTab];
+            
+            if(data.length === 0) {
+                container.innerHTML = `<p style="color:#777; font-style:italic;">Chưa có tài liệu.</p>`;
+                return;
+            }
+
+            data.forEach(item => {
+                let fileHTML = '';
+                if(item.files && item.files.length > 0) {
+                    fileHTML = `<div class="attachment-box"><strong>📁 File Đính kèm:</strong><br>`;
+                    item.files.forEach(f => {
+                        fileHTML += `<div class="file-item">📄 ${f.name} <button class="download-btn" onclick="alert('Đang tải file ${f.name} về máy...')">⬇ Tải Về</button></div>`;
+                    });
+                    fileHTML += `</div>`;
+                }
+
+                container.innerHTML += `
+                    <div class="card">
+                        <h2 style="margin-top:0; color: var(--primary);">${item.title}</h2>
+                        <div class="article-content">${item.content}</div>
+                        ${fileHTML}
+                        <div class="admin-controls">
+                            <button class="btn btn-edit" onclick="openEditor('edit', ${item.id})">✏️ Sửa bài viết</button>
+                            <button class="btn btn-delete" onclick="deleteArticle(${item.id})">🗑️ Xóa</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // CHỨC NĂNG ADMIN
+        function openEditor(mode, id = null) {
+            document.getElementById('editor-modal').style.display = 'flex';
+            document.getElementById('file-upload').value = '';
+            document.getElementById('import-file').value = '';
+            
+            if(mode === 'add') {
+                document.getElementById('article-title').value = '';
+                quill.root.innerHTML = '';
+                tempFiles = []; editingId = null;
+            } else {
+                let item = db[currentCat][currentTab].find(a => a.id === id);
+                document.getElementById('article-title').value = item.title;
+                quill.root.innerHTML = item.content;
+                tempFiles = item.files ? [...item.files] : [];
+                editingId = id;
+            }
+            renderStagedFiles();
+        }
+
+        function closeEditor() { document.getElementById('editor-modal').style.display = 'none'; }
+
+        function importFileToEditor(event) {
+            const file = event.target.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                quill.root.innerHTML += `<br><b>-- Dữ liệu trích xuất từ: ${file.name} --</b><br>` + e.target.result;
+            };
+            reader.readAsText(file);
+        }
+
+        function handleFileSelect(event) {
+            for(let f of event.target.files) {
+                tempFiles.push({ name: f.name, size: (f.size / 1024 / 1024).toFixed(2) + ' MB' });
+            }
+            renderStagedFiles();
+        }
+
+        function renderStagedFiles() {
+            let html = '';
+            tempFiles.forEach((f, i) => {
+                html += `<div style="padding: 5px;">📎 ${f.name} <span style="color:red; cursor:pointer;" onclick="tempFiles.splice(${i},1); renderStagedFiles()">[Gỡ]</span></div>`;
+            });
+            document.getElementById('staged-files').innerHTML = html;
+        }
+
+        function saveArticle() {
+            let title = document.getElementById('article-title').value.trim();
+            let content = quill.root.innerHTML;
+            if(!title) return alert("Vui lòng nhập Tiêu đề!");
+
+            if(editingId) {
+                let item = db[currentCat][currentTab].find(a => a.id === editingId);
+                item.title = title; item.content = content; item.files = [...tempFiles];
+            } else {
+                db[currentCat][currentTab].unshift({ id: Date.now(), title, content, files: [...tempFiles] });
+            }
+            saveData(); closeEditor(); renderContent();
+        }
+
+        function deleteArticle(id) {
+            if(confirm("Xóa tài liệu này?")) {
+                db[currentCat][currentTab] = db[currentCat][currentTab].filter(a => a.id !== id);
+                saveData(); renderContent();
+            }
+        }
+
+        function manageUsers() {
+            document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('category-title').innerText = "Cấp Quyền Tài Khoản";
+            document.getElementById('main-tabs').style.display = 'none';
+            
+            let html = `<div class="card"><table style="width:100%; border-collapse: collapse; text-align: left;">
+                <tr style="background:#eee;"><th>Email</th><th>Quyền</th><th>Thao tác</th></tr>`;
+            for(let email in users) {
+                let u = users[email];
+                let role = u.role === 'admin' ? '<b style="color:red;">Admin</b>' : 'Thành viên';
+                let btn = u.role === 'member' ? `<button onclick="promoteUser('${email}')">Làm Admin</button>` : '';
+                html += `<tr><td style="padding:10px; border-bottom:1px solid #ddd;">${email}</td><td style="padding:10px; border-bottom:1px solid #ddd;">${role}</td><td style="padding:10px; border-bottom:1px solid #ddd;">${btn}</td></tr>`;
+            }
+            document.getElementById('articles-container').innerHTML = html + "</table></div>";
+        }
+
+        function promoteUser(email) {
+            if(confirm(`Cấp quyền Admin cho ${email}?`)) {
+                users[email].role = 'admin';
+                saveData(); manageUsers();
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem('bio_data', JSON.stringify(db));
+            localStorage.setItem('bio_users', JSON.stringify(users));
+        }
+    </script>
+</body>
+</html>
